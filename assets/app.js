@@ -1,31 +1,38 @@
-const CITIES = [
-  ['Москва', 539, 53900],
-  ['Санкт-Петербург', 385, 38500],
-  ['Красногорск', 231, 23100],
-  ['Мытищи', 115.5, 11550],
-  ['Люберцы', 535, 53500],
-  ['Екатеринбург', 500, 50000],
-  ['Новосибирск', 495, 49500],
-  ['Казань', 480, 48000],
-  ['Нижний Новгород', 475, 47500],
-  ['Сочи', 470, 47000],
-  ['Краснодар', 465, 46500],
-  ['Самара', 455, 45500],
-  ['Ростов-на-Дону', 450, 45000],
-  ['Челябинск', 440, 44000],
-  ['Уфа', 435, 43500],
-  ['Пермь', 428, 42800],
-  ['Калининград', 425, 42500],
-  ['Воронеж', 420, 42000],
-  ['Волгоград', 415, 41500],
-  ['Тюмень', 415, 41500],
-  ['Красноярск', 405, 40500],
-  ['Саратов', 400, 40000],
-  ['Омск', 398, 39800],
-  ['Тольятти', 388, 38800],
-  ['Ижевск', 382, 38200],
-  ['Барнаул', 378, 37800]
+const CITIES_BY_CAP = [
+  [53900, ['Москва']],
+  [46200, ['Новый Уренгой']],
+  [42350, ['Владивосток', 'Хабаровск']],
+  [38500, ['Ростов-на-Дону', 'Санкт-Петербург']],
+  [34650, [
+    'Благовещенск', 'Казань', 'Калининград', 'Нижневартовск', 'Новочеркасск', 'Уссурийск'
+  ]],
+  [33880, ['Томск']],
+  [33110, ['Красноярск']],
+  [30800, [
+    'Адлер', 'Барнаул', 'Владикавказ', 'Воронеж', 'Гатчина',
+    'Елабуга', 'Ессентуки', 'Иркутск', 'Курск', 'Лыткарино',
+    'Мурманск', 'Нижнекамск', 'Сочи', 'Ставрополь'
+  ]],
+  [26950, [
+    'Белгород', 'Екатеринбург', 'Липецк', 'Набережные Челны', 'Нальчик',
+    'Нижний Новгород', 'Обнинск', 'Пермь', 'Псков', 'Северодвинск', 'Таганрог', 'Тула'
+  ]],
+  [26180, ['Брянск', 'Омск']],
+  [23100, [
+    'Альметьевск', 'Апрелевка', 'Армавир', 'Астрахань', 'Балашиха',
+    'Видное', 'Волгоград', 'Воскресенск', 'Выборг', 'Железнодорожный',
+    'Жуковский', 'Звенигород', 'Зеленоград', 'Ижевск', 'Кемерово',
+    'Кингисепп', 'Ковров', 'Королёв', 'Красногорск', 'Краснодар',
+    'Мытищи', 'Новомосковск', 'Новороссийск', 'Новосибирск', 'Ногинск',
+    'Одинцово', 'Пенза', 'Петрозаводск', 'Пушкин', 'Пушкино',
+    'Раменское', 'Реутов', 'Рязань', 'Самара', 'Саранск',
+    'Саратов', 'Серпухов', 'Тверь', 'Тольятти', 'Тюмень',
+    'Улан-Удэ', 'Уфа', 'Фрязино', 'Ханты-Мансийск', 'Щёлково'
+  ]],
+  [22330, ['Сургут']]
 ];
+
+const CITIES = CITIES_BY_CAP.flatMap(([cap, names]) => names.map(name => [name, cap]));
 
 const $ = id => document.getElementById(id);
 const rub = value => `${value.toLocaleString('ru-RU')} ₽`;
@@ -41,12 +48,13 @@ function plural(value, one, few, many) {
 
 const citySelect = $('city');
 
-CITIES.forEach(([name, , cap], index) => {
+CITIES.forEach(([name, cap], index) => {
   citySelect.add(new Option(`${name} · до ${rub(cap)}`, index));
 });
 
 const couriers = $('couriers');
 const orders = $('orders');
+const maxOrders = Number(orders.max);
 
 function paintRange(element) {
   const percent = (element.value - element.min) / (element.max - element.min) * 100;
@@ -54,10 +62,12 @@ function paintRange(element) {
 }
 
 function calculate() {
-  const [name, rate, cap] = CITIES[Number(citySelect.value)];
+  const [name, cap] = CITIES[Number(citySelect.value)];
   const courierCount = Number(couriers.value);
   const orderCount = Number(orders.value);
-  const perCourier = Math.min(rate * orderCount, cap);
+  const rate = cap / maxOrders;
+  const perCourier = Math.min(cap * orderCount / maxOrders, cap);
+  const remainingOrders = maxOrders - orderCount;
 
   $('cv').value = courierCount;
   $('cv').textContent = courierCount;
@@ -69,9 +79,9 @@ function calculate() {
   $('rate').textContent = rub(rate);
   $('cap').textContent = rub(cap);
   $('ords').textContent = (courierCount * orderCount).toLocaleString('ru-RU');
-  $('hint').textContent = orderCount === 100
+  $('hint').textContent = remainingOrders === 0
     ? 'Расчёт достиг максимальной выплаты за одного курьера в выбранном городе.'
-    : `До максимума в этом городе курьеру нужно выполнить ещё ${100 - orderCount} ${plural(100 - orderCount, 'заказ', 'заказа', 'заказов')} в первые 20 дней.`;
+    : `До максимума в этом городе курьеру нужно выполнить ещё ${remainingOrders} ${plural(remainingOrders, 'заказ', 'заказа', 'заказов')} в первые 20 дней.`;
 
   paintRange(couriers);
   paintRange(orders);
